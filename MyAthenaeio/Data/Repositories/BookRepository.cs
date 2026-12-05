@@ -84,8 +84,9 @@ namespace MyAthenaeio.Data.Repositories
                 query = query.ToLower();
                 booksQuery = booksQuery.Where(b => b.Title.ToLower().Contains(query) ||
                             (b.Subtitle != null && b.Subtitle.ToLower().Contains(query)) ||
-                            (b.Description != null && b.Description.ToLower().Contains(query)) ||
-                            b.ISBN.Contains(query));
+                            b.ISBN.Contains(query) ||
+                            b.Authors.Any(a => a.Name.ToLower().Contains(query))
+                );
             }
 
             // Apply filters

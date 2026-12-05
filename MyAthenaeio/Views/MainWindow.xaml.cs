@@ -75,10 +75,7 @@ namespace MyAthenaeio.Views
             {
                 _scannerManager.SetMode(ScannerMode.FocusedFieldOnly);
                 ScannerInputField.Focus();
-                await LoadAuthorsFilter();
-                await LoadGenresFilter();
-                await LoadTagsFilter();
-                await LoadCollectionsFilter();
+                await LoadFilters();
                 await SearchBooks();
             };
 
@@ -245,30 +242,30 @@ namespace MyAthenaeio.Views
             window.ShowDialog();
         }
 
-        private void ManageGenres_Click(object sender, RoutedEventArgs e)
+        private async void ManageGenres_Click(object sender, RoutedEventArgs e)
         {
             var window = new Genres.GenreManagementWindow { Owner = this };
             if (window.ShowDialog() == true)
             {
-                LoadBookData();
+                await LoadGenresFilter();
             }
         }
 
-        private void ManageTags_Click(object sender, RoutedEventArgs e)
+        private async void ManageTags_Click(object sender, RoutedEventArgs e)
         {
             var window = new Tags.TagManagementWindow { Owner = this };
             if (window.ShowDialog() == true)
             {
-                LoadBookData();
+                await LoadTagsFilter();
             }
         }
 
-        private void ManageCollections_Click(object sender, RoutedEventArgs e)
+        private async void ManageCollections_Click(object sender, RoutedEventArgs e)
         {
             var window = new Collections.CollectionManagementWindow { Owner = this };
             if (window.ShowDialog() == true)
             {
-                LoadBookData();
+                await LoadCollectionsFilter();
             }
         }
 
@@ -1332,6 +1329,7 @@ namespace MyAthenaeio.Views
             {
                 // Refresh the book list if changes were made
                 await SearchBooks();
+                await LoadFilters();
             }
         }
 
@@ -1366,6 +1364,14 @@ namespace MyAthenaeio.Views
             }
         }
 
+        private async Task LoadFilters()
+        {
+            await LoadAuthorsFilter();
+            await LoadGenresFilter();
+            await LoadTagsFilter();
+            await LoadCollectionsFilter();
+        }
+
         private async Task LoadAuthorsFilter()
         {
             try
@@ -1386,7 +1392,7 @@ namespace MyAthenaeio.Views
                     }));
 
                 AuthorsComboBox.ItemsSource = filterOptions;
-                AuthorsComboBox.SelectedIndex = 0;
+                AuthorsComboBox.SelectedIndex = _selectedAuthorId.HasValue ? filterOptions.FindIndex(f => f.Value == _selectedAuthorId) : 0;
             }
             catch (Exception ex)
             {
@@ -1414,7 +1420,7 @@ namespace MyAthenaeio.Views
                     }));
 
                 GenresComboBox.ItemsSource = filterOptions;
-                GenresComboBox.SelectedIndex = 0;
+                GenresComboBox.SelectedIndex = _selectedGenreId.HasValue ? filterOptions.FindIndex(f => f.Value == _selectedGenreId) : 0;
             }
             catch (Exception ex)
             {
@@ -1442,7 +1448,7 @@ namespace MyAthenaeio.Views
                     }));
 
                 TagsComboBox.ItemsSource = filterOptions;
-                TagsComboBox.SelectedIndex = 0;
+                TagsComboBox.SelectedIndex = _selectedTagId.HasValue ? filterOptions.FindIndex(f => f.Value == _selectedTagId) : 0;
             }
             catch (Exception ex)
             {
@@ -1470,7 +1476,7 @@ namespace MyAthenaeio.Views
                     }));
 
                 CollectionsComboBox.ItemsSource = filterOptions;
-                CollectionsComboBox.SelectedIndex = 0;
+                CollectionsComboBox.SelectedIndex = _selectedCollectionId.HasValue ? filterOptions.FindIndex(f => f.Value == _selectedCollectionId) : 0;
             }
             catch (Exception ex)
             {
