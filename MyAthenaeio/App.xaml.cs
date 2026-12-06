@@ -55,7 +55,7 @@ namespace MyAthenaeio
 
         protected override void OnExit(ExitEventArgs e)
         {
-            Log.Information("Application shuttong down with exit code {ExitCode}", e.ApplicationExitCode);
+            Log.Information("Application shutting down with exit code {ExitCode}", e.ApplicationExitCode);
             Log.CloseAndFlush();
             base.OnExit(e);
         }
