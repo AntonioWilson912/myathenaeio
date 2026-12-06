@@ -962,20 +962,23 @@ namespace MyAthenaeio.Views
                     Directory.CreateDirectory(directory);
                 }
 
+                // Only save entries from the last 24 hours
+                var latestEntries = _scanLog.Where(entry => entry.Timestamp.AddHours(24) >= DateTime.Now).ToList();
+
                 var dataToSave = new AppData
                 {
-                    ScanCount = _scanCount,
-                    ScanLog = [.. _scanLog.Select(entry => new ScanLogEntry
-            {
-                Timestamp = entry.Timestamp,
-                Barcode = entry.Barcode,
-                Title = entry.Title,
-                Source = entry.Source,
-                WasSuccessful = entry.WasSuccessful,
-                ErrorMessage = entry.ErrorMessage,
-                IsInLibrary = entry.IsInLibrary,
-                BookId = entry.BookId
-            })]
+                    ScanCount = latestEntries.Count,
+                    ScanLog = [.. latestEntries.Select(entry => new ScanLogEntry
+                    {
+                        Timestamp = entry.Timestamp,
+                        Barcode = entry.Barcode,
+                        Title = entry.Title,
+                        Source = entry.Source,
+                        WasSuccessful = entry.WasSuccessful,
+                        ErrorMessage = entry.ErrorMessage,
+                        IsInLibrary = entry.IsInLibrary,
+                        BookId = entry.BookId
+                    })]
                 };
 
                 string json = JsonSerializer.Serialize(dataToSave, SerializerOptions);
@@ -1024,10 +1027,14 @@ namespace MyAthenaeio.Views
                 if (loadedData == null)
                     return;
 
-                _scanCount = loadedData.ScanCount;
+                // Only load scans from the last 24 hours
+                var recentEntries = loadedData.ScanLog.Where(entry => entry.Timestamp.AddHours(24) >= DateTime.Now).ToList();
+
+                _scanCount = recentEntries.Count;
 
                 _scanLog.Clear();
-                foreach (var entry in loadedData.ScanLog)
+
+                recentEntries.ForEach(entry =>
                 {
                     _scanLog.Add(new ScanLogEntry
                     {
@@ -1042,7 +1049,7 @@ namespace MyAthenaeio.Views
                         IsInLibrary = entry.IsInLibrary,
                         BookId = entry.BookId
                     });
-                }
+                });
 
                 // Update UI
                 ScanCountText.Text = _scanCount.ToString();
