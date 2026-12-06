@@ -58,7 +58,7 @@ namespace MyAthenaeio.Views
             // Publish date
             if (_book.PublishDate.HasValue && _book.PublishDate.Value != DateTime.MinValue)
             {
-                PublishDateText.Text = $"Published on {_book.PublishDate.Value:MMMM dd, yyyy}";
+                PublishDateText.Text = $"Published in {_book.PublishDate.Value:yyyy}";
             }
             else
             {

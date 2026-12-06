@@ -144,7 +144,10 @@ namespace MyAthenaeio.Services
                 string? publishDateString = parsedJson["publish_date"]?.ToString();
                 if (!string.IsNullOrEmpty(publishDateString))
                 {
-                    _ = DateTime.TryParse(publishDateString, out publishDate);
+                    if (!DateTime.TryParse(publishDateString, out publishDate))
+                    {
+                        publishDate = new DateTime(Convert.ToInt16(publishDateString), 1, 1);
+                    }
                 }
 
                 string publisher = string.Empty;
@@ -153,8 +156,32 @@ namespace MyAthenaeio.Services
                     publisher = publishersArray[0].ToString();
                 }
 
+                List<AuthorInfo> authorInfos = [];
+                bool descriptionNeeded = false, authorsNeeded = false;
+
+                if (parsedJson["authors"] is JArray authorsArray)
+                {
+                    Result<List<AuthorInfo>> authorsResult = await FetchAuthors(authorsArray);
+                    if (authorsResult.IsSuccess && authorsResult.Value != null)
+                    {
+                        authorInfos = [..authorsResult.Value];
+                    }
+                    else
+                    {
+                        authorsNeeded = true;
+                    }
+                }
+                else
+                    authorsNeeded = true;
+
+                string? descriptionString = parsedJson["description"]?.ToString();
+                if (string.IsNullOrEmpty(descriptionString))
+                {
+                    descriptionNeeded = true;
+                }
                 string description = string.Empty;
-                if (parsedJson["works"] is JArray worksArray)
+
+                if ((descriptionNeeded || authorsNeeded) && parsedJson["works"] is JArray worksArray)
                 {
                     foreach (var work in worksArray)
                     {
@@ -163,29 +190,40 @@ namespace MyAthenaeio.Services
                         if (string.IsNullOrEmpty(workKey))
                             continue;
 
-                        Result<string> descriptionResult = await FetchDescriptionByWork(workKey);
-                        if (descriptionResult.IsSuccess && !string.IsNullOrEmpty(descriptionResult.Value))
+                        Result<(Result<string>?, Result<List<AuthorInfo>>?)> workResult = await FetchByWork(workKey, descriptionNeeded, authorsNeeded);
+                        
+                        if (workResult.IsSuccess)
                         {
-                            description = descriptionResult.Value;
+                            Result<string>? descriptionResult = workResult.Value.Item1;
+                            Result<List<AuthorInfo>>? authorsResult = workResult.Value.Item2;
+
+                            if (descriptionNeeded && descriptionResult != null)
+                            {
+                                if (descriptionResult.IsSuccess && !string.IsNullOrEmpty(descriptionResult.Value))
+                                {
+                                    description = descriptionResult.Value;
+                                    descriptionNeeded = false; // Found description, no need to continue
+                                }
+                                else
+                                {
+                                    _logger.Warning("Failed to fetch description for work: {WorkKey}. Error: {Error}", workKey, descriptionResult?.Error);
+                                }
+                            }
+
+                            if (authorsNeeded && authorsResult != null)
+                            {
+                                if (authorsResult.IsSuccess && authorsResult.Value != null)
+                                {
+                                    authorInfos.AddRange(authorsResult.Value);
+                                    authorsNeeded = false; // Found authors, no need to continue
+                                }
+                                else
+                                {
+                                    _logger.Warning("Failed to fetch authors for work: {WorkKey}. Error: {Error}", workKey, authorsResult?.Error);
+                                }
+                            }
+
                             break;
-                        }
-                    }
-                }
-
-                List<AuthorInfo> authorInfos = [];
-                if (parsedJson["authors"] is JArray authorsArray)
-                {
-                    foreach (var author in authorsArray)
-                    {
-                        string? authorKey = author["key"]?.ToString().Replace("/authors/", "");
-
-                        if (string.IsNullOrEmpty(authorKey))
-                            continue;
-
-                        Result<AuthorInfo> authorResult = await FetchAuthor(authorKey);
-                        if (authorResult.IsSuccess && authorResult.Value != null)
-                        {
-                            authorInfos.Add(authorResult.Value);
                         }
                     }
                 }
@@ -263,18 +301,21 @@ namespace MyAthenaeio.Services
                 }
 
                 string? bioString = parsedJson["bio"]?.ToString();
-                string? bio = string.Empty;
                 if (!string.IsNullOrEmpty(bioString))
                 {
-                    var bioObject = JObject.Parse(bioString);
-                    bio = bioObject["value"]?.ToString();
+                    bool isJObject = JsonHelpers.TryParseObject(bioString, out var bioJson);
+                    if (isJObject)
+                    {
+                        var bioObject = JObject.Parse(bioString);
+                        bioString = bioObject["value"]?.ToString();
+                    }
                 }
 
                 AuthorInfo author = new()
                 {
                     Name = name,
                     OpenLibraryKey = authorKey,
-                    Bio = bio
+                    Bio = bioString
                 };
 
                 _logger.Debug("Successfully fetched author: {Name} ({Key})", name, authorKey);
@@ -297,6 +338,48 @@ namespace MyAthenaeio.Services
             }
         }
 
+        private static async Task<Result<(Result<string>?, Result<List<AuthorInfo>>?)>> FetchByWork(string workKey, bool descriptionNeeded = false, bool authorsNeeded = false)
+        {
+            try
+            {
+                var url = string.Format(_workURLTemplate, workKey);
+                using HttpResponseMessage response = await _bookClient.GetAsync(url);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return Result<(Result<string>?, Result<List<AuthorInfo>>?)>.Failure($"Work API returned {response.StatusCode}");
+                }
+
+                var jsonResponse = await response.Content.ReadAsStringAsync();
+                var parsedJson = JObject.Parse(jsonResponse);
+
+                Result<string>? descriptionResult = default;
+                Result<List<AuthorInfo>>? authorsResult = default;
+
+                if (descriptionNeeded)
+                {
+                    string? descriptionString = parsedJson["description"]?.ToString();
+                    descriptionResult = ParseDescription(descriptionString);
+                }
+
+                if (authorsNeeded)
+                {
+                    if (parsedJson["authors"] is JArray authorsJsonArray)
+                    {
+                        authorsResult = await FetchAuthors(authorsJsonArray);
+                    }
+                }
+
+                return Result<(Result<string>?, Result<List<AuthorInfo>>?)>.Success((descriptionResult, authorsResult));
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Failed to fetch description for work: {WorkKey}", workKey);
+                return Result<(Result<string>?, Result<List<AuthorInfo>>?)>.Failure($"Unexpected error: {ex.Message}");
+            }
+        }
+
+        [Obsolete($"Use {nameof(FetchDescriptionByWork)} instead.")]
         private static async Task<Result<string>> FetchDescriptionByWork(string workKey)
         {
             try
@@ -312,27 +395,85 @@ namespace MyAthenaeio.Services
                 var jsonResponse = await response.Content.ReadAsStringAsync();
                 var parsedJson = JObject.Parse(jsonResponse);
 
+                // Check the structure of the description value (string, or object)
                 string? descriptionString = parsedJson["description"]?.ToString();
 
-                if (string.IsNullOrEmpty(descriptionString))
-                {
-                    return Result<string>.Failure("Work data missing description");
-                }
-
-                var descriptionJson = JObject.Parse(descriptionString);
-                string? description = descriptionJson["value"]?.ToString();
-
-                if (string.IsNullOrEmpty(description))
-                {
-                    return Result<string>.Failure("Work description is empty");
-                }
-
-                return Result<string>.Success(description);
+                return ParseDescription(descriptionString);
             }
             catch (Exception ex)
             {
                 _logger.Debug(ex, "Failed to fetch description for work: {WorkKey}", workKey);
                 return Result<string>.Failure($"Unexpected error: {ex.Message}");
+            }
+        }
+
+        private static async Task<Result<List<AuthorInfo>>> FetchAuthors(JArray authorsArray)
+        {
+            List<AuthorInfo> authorInfos = [];
+            foreach (var authorJson in authorsArray)
+            {
+                try
+                {
+                    JObject? authorState = null;
+                    if (authorJson is not JObject authorJsonObj)
+                    {
+                        _logger.Warning("Author entry is not a valid JSON object: {AuthorJson}", authorJson.ToString());
+                        continue;
+                    }
+
+                    if (authorJsonObj["author"] is not JObject authorKeyObj)
+                    {
+                        _logger.Debug("Author entry has no \"author\" property: {AuthorJson}", authorJsonObj.ToString());
+                        authorState = authorJsonObj;
+                    }
+                    else
+                    {
+                        authorState = authorJsonObj["author"] as JObject;
+                    }
+
+                    string? authorKey = authorState?["key"]?.ToString().Replace("/authors/", "");
+                    if (string.IsNullOrEmpty(authorKey))
+                        continue;
+                    Result<AuthorInfo> authorResult = await FetchAuthor(authorKey);
+                    if (authorResult.IsSuccess && authorResult.Value != null)
+                    {
+                        authorInfos.Add(authorResult.Value);
+                    }
+                }
+                catch (JsonException e)
+                {
+                    _logger.Warning(e, "Failed to parse author JSON: {AuthorJson}", authorJson.ToString());
+
+                }
+                catch (Exception e)
+                {
+                    _logger.Warning(e, "Unexpected error while fetching author info for JSON: {AuthorJson}", authorJson.ToString());
+                }
+            }
+
+            return Result<List<AuthorInfo>>.Success(authorInfos);
+        }
+
+        private static Result<string> ParseDescription(string? descriptionString)
+        {
+            if (string.IsNullOrEmpty(descriptionString))
+            {
+                return Result<string>.Failure("Data missing description");
+            }
+
+            bool isJObject = JsonHelpers.TryParseObject(descriptionString, out var descriptionJson);
+            if (isJObject && descriptionJson != null)
+            {
+                string? description = descriptionJson["value"]?.ToString();
+                if (string.IsNullOrEmpty(description))
+                {
+                    return Result<string>.Failure("Description is empty");
+                }
+                return Result<string>.Success(description);
+            }
+            else // not a JObject
+            {
+                return Result<string>.Success(descriptionString);
             }
         }
 
