@@ -37,7 +37,7 @@ jobs:
 
       - name: Publish for Installer
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
-        run: dotnet publish MyAthenaeio/MyAthenaeio.csproj --configuration Release --runtime win-x64 --self-contained false --output ./publish
+        run: dotnet publish MyAthenaeio/MyAthenaeio.csproj --configuration Release --runtime win-x64 --self-contained true --output ./publish
 
       - name: Setup and Build Advanced Installer
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
