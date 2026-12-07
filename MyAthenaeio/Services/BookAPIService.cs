@@ -190,12 +190,12 @@ namespace MyAthenaeio.Services
                         if (string.IsNullOrEmpty(workKey))
                             continue;
 
-                        Result<(Result<string>?, Result<List<AuthorInfo>>?)> workResult = await FetchByWork(workKey, descriptionNeeded, authorsNeeded);
-                        
+                        Result<(Result<string>? Description, Result<List<AuthorInfo>>? Authors)> workResult = await FetchByWork(workKey, descriptionNeeded, authorsNeeded);
+
                         if (workResult.IsSuccess)
                         {
-                            Result<string>? descriptionResult = workResult.Value.Item1;
-                            Result<List<AuthorInfo>>? authorsResult = workResult.Value.Item2;
+                            Result<string>? descriptionResult = workResult.Value.Description;
+                            Result<List<AuthorInfo>>? authorsResult = workResult.Value.Authors;
 
                             if (descriptionNeeded && descriptionResult != null)
                             {
@@ -338,7 +338,7 @@ namespace MyAthenaeio.Services
             }
         }
 
-        private static async Task<Result<(Result<string>?, Result<List<AuthorInfo>>?)>> FetchByWork(string workKey, bool descriptionNeeded = false, bool authorsNeeded = false)
+        private static async Task<Result<(Result<string>? Description, Result<List<AuthorInfo>>? Authors)>> FetchByWork(string workKey, bool descriptionNeeded = false, bool authorsNeeded = false)
         {
             try
             {
