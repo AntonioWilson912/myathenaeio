@@ -94,8 +94,7 @@ namespace MyAthenaeio.Data
                 entity.HasKey(e => e.Id);
                 entity.HasIndex(e => e.Name);
                 entity.HasIndex(e => e.OpenLibraryKey)
-                    .IsUnique()
-                    .HasFilter("OpenLibraryKey IS NOT NULL");
+                    .IsUnique();
 
                 entity.Property(e => e.Name)
                     .IsRequired()

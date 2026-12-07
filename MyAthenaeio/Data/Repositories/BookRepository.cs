@@ -224,11 +224,11 @@ namespace MyAthenaeio.Data.Repositories
                         author = new Author
                         {
                             Name = authorInfo.Name,
-                            OpenLibraryKey = authorInfo.OpenLibraryKey,
+                            OpenLibraryKey = string.IsNullOrEmpty(authorInfo.OpenLibraryKey) ? null : authorInfo.OpenLibraryKey,
                             Bio = authorInfo.Bio
                         };
                         _context.Authors.Add(author);
-                        _logger.Debug("Creating new author: {Name} (Key: {Key}", author.Name, author.OpenLibraryKey);
+                        _logger.Debug("Creating new author: {Name} (Key: {Key}, ID: {ID})", author.Name, author.OpenLibraryKey, author.Id);
                     }
                     else
                     {

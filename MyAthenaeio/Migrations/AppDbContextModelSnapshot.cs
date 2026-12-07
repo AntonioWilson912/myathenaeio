@@ -111,8 +111,7 @@ namespace MyAthenaeio.Migrations
                     b.HasIndex("Name");
 
                     b.HasIndex("OpenLibraryKey")
-                        .IsUnique()
-                        .HasFilter("OpenLibraryKey IS NOT NULL");
+                        .IsUnique();
 
                     b.ToTable("Authors");
                 });
